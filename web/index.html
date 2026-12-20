@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassLinker - Classroom Discussion</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .hidden { display: none !important; }
+        .reaction-menu {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 4px;
+            z-index: 10;
+        }
+        .message-container:hover .reaction-menu-trigger {
+            opacity: 1;
+        }
+        .reaction-menu-trigger {
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .system-message {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #6b7280;
+            padding: 4px 12px;
+            margin: 8px auto;
+            background: #f3f4f6;
+            border-radius: 12px;
+            width: fit-content;
+            max-width: 80%;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app">
+        <!-- Screen View Modal -->
+        <div id="screenViewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center" style="background-color: #181818;">
+            <div class="relative w-full h-full p-4">
+                <button onclick="closeScreenView()" class="absolute top-4 right-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 z-10">
+                    ✕ Close
+                </button>
+                <div class="w-full h-full flex items-center justify-center">
+                    <video id="screenVideo" autoplay playsinline class="max-w-full max-h-full rounded-lg shadow-2xl" style="width: auto; height: auto; max-height: 90vh; display: none;"></video>
+                    <div id="screenWaiting" class="text-white text-center">
+                        <div class="text-6xl mb-4">📺</div>
+                        <div class="text-2xl mb-2" id="screenStatusText">Connecting to teacher's screen...</div>
+                        <div class="text-gray-400" id="screenStatusDetail">Please wait</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Entry Page -->
+        <div id="entryPage" class="min-h-screen flex items-center justify-center p-4">
+            <div class="w-full max-w-md">
+                <div class="text-center mb-8">
+                    <h1 class="text-4xl font-bold text-gray-900 mb-2">ClassLinker</h1>
+                    <p class="text-gray-600">Classroom Discussion Platform</p>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-md p-8">
+                    <div class="flex gap-2 mb-6">
+                        <button id="studentTabBtn" class="flex-1 py-2 rounded-lg transition-all bg-blue-600 text-white" onclick="switchEntryTab('student')">Student</button>
+                        <button id="teacherTabBtn" class="flex-1 py-2 rounded-lg transition-all bg-gray-100 text-gray-700" onclick="switchEntryTab('teacher')">Teacher</button>
+                    </div>
+
+                    <div id="errorMessage" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm hidden"></div>
+
+                    <!-- Student Form -->
+                    <div id="studentForm">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                                <input type="text" id="studentName" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Roll Number</label>
+                                <input type="text" id="studentRollNo" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <button class="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all disabled:opacity-50" onclick="handleStudentJoin()">Join Class</button>
+                        </div>
+                    </div>
+
+                    <!-- Teacher Form -->
+                    <div id="teacherForm" class="hidden">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                                <input type="password" id="teacherPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <button class="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all disabled:opacity-50" onclick="handleTeacherLogin()">Login</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student Dashboard -->
+        <div id="studentDashboard" class="min-h-screen flex flex-col hidden">
+            <!-- Header -->
+            <div class="bg-white shadow-sm">
+                <div class="max-w-6xl mx-auto px-4 py-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h1 class="text-xl font-bold text-gray-900">ClassLinker</h1>
+                            <p class="text-xs text-gray-600"><span id="studentNameDisplay"></span> • Roll No: <span id="studentRollDisplay"></span></p>
+                        </div>
+                        <div class="text-right">
+                            <div id="statusBadge" class="inline-block px-3 py-1 rounded-full text-xs bg-green-100 text-green-700">Connected to ClassLinker Server</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Screen Sharing Banner -->
+            <div id="screenBanner" class="bg-blue-600 text-white py-2 px-4 text-center hidden">
+                📺 Teacher is sharing the screen. <a href="#" onclick="openScreenView(event)" class="ml-2 underline font-medium">Click here to view</a>
+            </div>
+
+            <!-- Tabs -->
+            <div class="bg-white border-b">
+                <div class="max-w-6xl mx-auto px-4">
+                    <div class="flex gap-1">
+                        <button id="chatTabBtn" class="px-6 py-3 font-medium transition-all text-blue-600 border-b-2 border-blue-600" onclick="switchStudentTab('chat')">
+                            <i class="fas fa-comments mr-2"></i>Chat
+                        </button>
+                        <button id="mediaTabBtn" class="px-6 py-3 font-medium transition-all text-gray-600 hover:text-gray-900" onclick="switchStudentTab('media')">
+                            <i class="fas fa-file mr-2"></i>Shared Media
+                        </button>
+                        <button id="tasksTabBtn" class="px-6 py-3 font-medium transition-all text-gray-600 hover:text-gray-900" onclick="switchStudentTab('tasks')">
+                            <i class="fas fa-tasks mr-2"></i>Tasks <span id="taskCount"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 max-w-6xl mx-auto w-full p-4">
+                <!-- Chat Tab -->
+                <div id="chatTab" class="flex flex-col" style="height: calc(100vh - 180px);">
+                    <div id="messagesContainer" class="flex-1 overflow-y-auto space-y-2 mb-4 rounded-2xl shadow-md p-4" style="background: repeating-linear-gradient(45deg, #f9fafb, #f9fafb 10px, #f3f4f6 10px, #f3f4f6 20px);"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="messageInput" placeholder="Type a message..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" onkeypress="handleEnter(event, sendMessage)">
+                        <button class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50" onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Media Tab -->
+                <div id="mediaTab" class="hidden">
+                    <div id="mediaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                </div>
+
+                <!-- Tasks Tab -->
+                <div id="tasksTab" class="hidden">
+                    <div id="tasksList" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teacher Dashboard -->
+        <div id="teacherDashboard" class="min-h-screen flex hidden">
+            <!-- Sidebar -->
+            <div class="w-64 bg-white border-r">
+                <div class="p-4 border-b">
+                    <h1 class="text-xl font-bold text-gray-900">Teacher Dashboard</h1>
+                </div>
+                <nav class="p-2">
+                    <button id="overviewNavBtn" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all bg-blue-50 text-blue-600" onclick="switchAdminSection('overview')">
+                        <i class="fas fa-users"></i>
+                        Session Overview
+                    </button>
+                    <button id="chatNavBtn" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all text-gray-700 hover:bg-gray-50" onclick="switchAdminSection('chat')">
+                        <i class="fas fa-comments"></i>
+                        Chat Monitor
+                    </button>
+                    <button id="mediaNavBtn" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all text-gray-700 hover:bg-gray-50" onclick="switchAdminSection('media')">
+                        <i class="fas fa-upload"></i>
+                        Media Uploads
+                    </button>
+                    <button id="tasksNavBtn" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all text-gray-700 hover:bg-gray-50" onclick="switchAdminSection('tasks')">
+                        <i class="fas fa-tasks"></i>
+                        Tasks Manager
+                    </button>
+                </nav>
+                <div class="absolute bottom-0 w-64 p-4 border-t">
+                    <button class="w-full py-2 bg-red-600 text-white rounded-lg hover:bg-red-700" onclick="endSession()">End Session</button>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="flex-1 p-6 overflow-y-auto">
+                <!-- Overview Section -->
+                <div id="overviewSection">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">Session Overview</h2>
+                        <button class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="startScreenShare()">🎥 Start Screen Share</button>
+                    </div>
+                    <div id="studentsList" class="grid gap-4"></div>
+                </div>
+
+                <!-- Chat Monitor Section -->
+                <div id="chatSection" class="hidden">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">Chat Monitor</h2>
+                        <!-- <button id="freezeChatBtn" onclick="toggleFreezeChat()" class="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">
+                            ❄️ Freeze Chat
+                        </button> -->
+                    </div>
+                    <div id="chatMonitor" class="bg-white rounded-2xl shadow-md p-4 mb-4 h-96 overflow-y-auto"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="teacherMessageInput" placeholder="Send announcement to class..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" onkeypress="handleEnter(event, sendTeacherMessage)">
+                        <button class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="sendTeacherMessage()">Send</button>
+                    </div>
+                </div>
+
+                <!-- Media Section -->
+                <div id="mediaSection" class="hidden">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-6">Media Uploads</h2>
+                    <div class="bg-white rounded-2xl shadow-md p-8 mb-6">
+                        <label class="block w-full border-2 border-dashed border-gray-300 rounded-lg p-12 text-center cursor-pointer hover:border-blue-500 transition-all">
+                            <div class="text-4xl mb-4">📤</div>
+                            <p class="text-gray-600 mb-2">Click to upload or drag and drop</p>
+                            <p class="text-sm text-gray-400">Maximum file size: 50MB</p>
+                            <input type="file" class="hidden" id="fileInput" onchange="handleFileUpload(event)">
+                        </label>
+                    </div>
+                    <div id="adminMediaGrid" class="grid grid-cols-3 gap-4"></div>
+                </div>
+
+                <!-- Tasks Section -->
+                <div id="tasksSection" class="hidden">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-6">Tasks Manager</h2>
+                    <div class="bg-white rounded-2xl shadow-md p-4 mb-6">
+                        <div class="flex gap-2">
+                            <input type="text" id="newTaskInput" placeholder="Add a new task..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" onkeypress="handleEnter(event, addTask)">
+                            <button class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="addTask()">Add Task</button>
+                        </div>
+                    </div>
+                    <div id="adminTasksList" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - UPDATE YOUR SERVER IP HERE
+        const API_URL = `http://${window.location.hostname}:8000`;
+        const WS_URL = `ws://${window.location.hostname}:8000`;
+
+        // Global state
+        let currentUser = null;
+        let ws = null;
+        let messages = [];
+        let tasks = [];
+        let media = [];
+        let sessionData = null;
+        let chatFrozen = false;
+
+        // Entry Page Functions
+        function switchEntryTab(tab) {
+            const studentBtn = document.getElementById('studentTabBtn');
+            const teacherBtn = document.getElementById('teacherTabBtn');
+            const studentForm = document.getElementById('studentForm');
+            const teacherForm = document.getElementById('teacherForm');
+
+            if (tab === 'student') {
+                studentBtn.className = 'flex-1 py-2 rounded-lg transition-all bg-blue-600 text-white';
+                teacherBtn.className = 'flex-1 py-2 rounded-lg transition-all bg-gray-100 text-gray-700';
+                studentForm.classList.remove('hidden');
+                teacherForm.classList.add('hidden');
+            } else {
+                teacherBtn.className = 'flex-1 py-2 rounded-lg transition-all bg-blue-600 text-white';
+                studentBtn.className = 'flex-1 py-2 rounded-lg transition-all bg-gray-100 text-gray-700';
+                teacherForm.classList.remove('hidden');
+                studentForm.classList.add('hidden');
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorMessage').classList.add('hidden');
+        }
+
+        async function handleStudentJoin() {
+            hideError();
+            const name = document.getElementById('studentName').value.trim();
+            const rollNo = document.getElementById('studentRollNo').value.trim();
+
+            if (!name || !rollNo) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('name', name);
+            formData.append('roll_no', rollNo);
+
+            try {
+                const response = await fetch(`${API_URL}/api/student/join`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Failed to join');
+                }
+
+                currentUser = { type: 'student', name, roll_no: rollNo };
+                showStudentDashboard();
+                connectWebSocket();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        async function handleTeacherLogin() {
+            hideError();
+            const password = document.getElementById('teacherPassword').value;
+
+            if (!password) {
+                showError('Please enter password');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('password', password);
+
+            try {
+                const response = await fetch(`${API_URL}/api/admin/login`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Failed to login');
+                }
+
+                currentUser = { type: 'admin', session_id: data.session_id };
+                
+                if (Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+
+                showTeacherDashboard();
+                loadSessionData();
+                connectWebSocket();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function showStudentDashboard() {
+            document.getElementById('entryPage').classList.add('hidden');
+            document.getElementById('studentDashboard').classList.remove('hidden');
+            document.getElementById('studentNameDisplay').textContent = currentUser.name;
+            document.getElementById('studentRollDisplay').textContent = currentUser.roll_no;
+        }
+
+        function showTeacherDashboard() {
+            document.getElementById('entryPage').classList.add('hidden');
+            document.getElementById('teacherDashboard').classList.remove('hidden');
+        }
+
+        // WebSocket Functions
+        function connectWebSocket() {
+            const endpoint = currentUser.type === 'student' 
+                ? `${WS_URL}/ws/student/${currentUser.roll_no}`
+                : `${WS_URL}/ws/admin/${currentUser.session_id}`;
+
+            ws = new WebSocket(endpoint);
+
+            ws.onopen = () => console.log('WebSocket connected');
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+
+            ws.onerror = (error) => console.error('WebSocket error:', error);
+            ws.onclose = () => console.log('WebSocket disconnected');
+        }
+
+        function handleWebSocketMessage(data) {
+            if (data.type === 'init') {
+                messages = data.data.messages || [];
+                tasks = data.data.tasks || [];
+                media = data.data.shared_media || [];
+                
+                if (currentUser.type === 'student') {
+                    renderMessages();
+                    renderMedia();
+                    renderTasks();
+                } else {
+                    sessionData = data.data;
+                    renderStudentsList();
+                    renderChatMonitor();
+                    renderAdminMedia();
+                    renderAdminTasks();
+                }
+            } else if (data.type === 'new_message') {
+                messages.push(data.data);
+                renderMessages();
+                if (currentUser.type === 'admin') renderChatMonitor();
+            } else if (data.type === 'task_added') {
+                tasks.push(data.data);
+                renderTasks();
+                showStatus('Task List Updated', 'info');
+            } else if (data.type === 'task_deleted') {
+                tasks = tasks.filter(t => t.id !== data.task_id);
+                renderTasks();
+                if (currentUser.type === 'admin') renderAdminTasks();
+            } else if (data.type === 'media_uploaded') {
+                media.push(data.data);
+                renderMedia();
+                showStatus('New Material Shared', 'info');
+            } else if (data.type === 'file_deleted') {
+                media = media.filter(f => f.id !== data.file_id);
+                renderMedia();
+                if (currentUser.type === 'admin') renderAdminMedia();
+            } else if (data.type === 'message_deleted') {
+                messages = messages.filter(m => m.id !== data.message_id);
+                renderMessages();
+                if (currentUser.type === 'admin') renderChatMonitor();
+            } else if (data.type === 'screen_sharing_started') {
+                document.getElementById('screenBanner').classList.remove('hidden');
+                showStatus('Screen Sharing Active', 'info');
+            } else if (data.type === 'screen_sharing_stopped') {
+                document.getElementById('screenBanner').classList.add('hidden');
+            } else if (data.type === 'kicked' || data.type === 'session_ended') {
+                ws.close();
+                alert(data.type === 'kicked' ? 'You have been removed from the session' : 'Session has ended');
+                window.location.reload();
+            } else if (data.type === 'message_permission') {
+                const canMessage = data.can_message;
+                document.getElementById('messageInput').disabled = !canMessage;
+                showStatus(canMessage ? 'Messaging enabled' : 'Messaging disabled', 'info');
+            } else if (data.type === 'chat_frozen') {
+                chatFrozen = data.frozen;
+                document.getElementById('messageInput').disabled = data.frozen;
+                showStatus(data.frozen ? 'Chat frozen by teacher' : 'Chat unfrozen', 'info');
+            } else if (data.type === 'error') {
+                alert(data.message);
+            } else if (data.type === 'student_joined' && currentUser.type === 'admin') {
+                sessionData.students[data.data.roll_no] = data.data;
+                renderStudentsList();
+            } else if (data.type === 'message_reported' && currentUser.type === 'admin') {
+                // Show browser notification
+                if (Notification.permission === 'granted') {
+                    new Notification('Message Reported', {
+                        body: `${data.reported_by} reported a message by ${data.student_roll_no}: "${data.message.message.substring(0, 50)}..."`,
+                        icon: '/favicon.ico',
+                        requireInteraction: true
+                    });
+                }
+                // Update messages to show report
+                const msgIndex = messages.findIndex(m => m.id === data.message_id);
+                if (msgIndex >= 0) {
+                    if (!messages[msgIndex].reports) messages[msgIndex].reports = [];
+                    if (!messages[msgIndex].reports.includes(data.reported_by)) {
+                        messages[msgIndex].reports.push(data.reported_by);
+                    }
+                }
+                // Update student's reported count
+                if (sessionData && sessionData.students && sessionData.students[data.student_roll_no]) {
+                    if (!sessionData.students[data.student_roll_no].reported_messages) {
+                        sessionData.students[data.student_roll_no].reported_messages = 0;
+                    }
+                    sessionData.students[data.student_roll_no].reported_messages++;
+                    renderStudentsList();
+                }
+                renderChatMonitor();
+            } else if (data.type === 'reaction_updated') {
+                messages = messages.map(msg =>
+                    msg.id === data.message_id ? { ...msg, reactions: data.reactions } : msg
+                );
+                renderMessages();
+            }
+        }
+
+        function showStatus(message, type) {
+            const badge = document.getElementById('statusBadge');
+            badge.textContent = message;
+            badge.className = `inline-block px-3 py-1 rounded-full text-sm ${
+                type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+            }`;
+            setTimeout(() => {
+                badge.textContent = 'Connected to ClassLinker Server';
+                badge.className = 'inline-block px-3 py-1 rounded-full text-sm bg-green-100 text-green-700';
+            }, 5000);
+        }
+
+        // Student Functions
+        function switchStudentTab(tab) {
+            const chatBtn = document.getElementById('chatTabBtn');
+            const mediaBtn = document.getElementById('mediaTabBtn');
+            const tasksBtn = document.getElementById('tasksTabBtn');
+            const chatTab = document.getElementById('chatTab');
+            const mediaTab = document.getElementById('mediaTab');
+            const tasksTab = document.getElementById('tasksTab');
+
+            chatBtn.className = 'px-6 py-3 font-medium transition-all text-gray-600 hover:text-gray-900';
+            mediaBtn.className = 'px-6 py-3 font-medium transition-all text-gray-600 hover:text-gray-900';
+            tasksBtn.className = 'px-6 py-3 font-medium transition-all text-gray-600 hover:text-gray-900';
+            chatTab.classList.add('hidden');
+            mediaTab.classList.add('hidden');
+            tasksTab.classList.add('hidden');
+
+            if (tab === 'chat') {
+                chatBtn.className = 'px-6 py-3 font-medium transition-all text-blue-600 border-b-2 border-blue-600';
+                chatTab.classList.remove('hidden');
+            } else if (tab === 'media') {
+                mediaBtn.className = 'px-6 py-3 font-medium transition-all text-blue-600 border-b-2 border-blue-600';
+                mediaTab.classList.remove('hidden');
+            } else {
+                tasksBtn.className = 'px-6 py-3 font-medium transition-all text-blue-600 border-b-2 border-blue-600';
+                tasksTab.classList.remove('hidden');
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message || !ws) return;
+
+            ws.send(JSON.stringify({ type: 'message', message }));
+            input.value = '';
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+
+            messages.forEach(msg => {
+                // System messages (join/leave)
+                if (msg.type === 'system') {
+                    const systemMsg = document.createElement('div');
+                    systemMsg.className = 'system-message';
+                    systemMsg.textContent = msg.message.replace('🟢 ', '').replace('🔴 ', '');
+                    container.appendChild(systemMsg);
+                    return;
+                }
+
+                const reactions = msg.reactions || {};
+                const thumbsUpCount = Object.values(reactions).filter(r => r === '👍').length;
+                const thumbsDownCount = Object.values(reactions).filter(r => r === '👎').length;
+                const heartCount = Object.values(reactions).filter(r => r === '❤️').length;
+
+                const card = document.createElement('div');
+                card.className = 'message-container relative';
+                
+                // Different styling for teacher messages
+                if (msg.roll_no === 'TEACHER') {
+                    card.className += ' bg-blue-50 border-l-4 border-blue-500 rounded-2xl shadow-sm p-3';
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between mb-1">
+                            <div class="flex items-center gap-2">
+                                <div class="w-7 h-7 bg-blue-500 text-white rounded-full flex items-center justify-center font-bold text-xs">
+                                    <i class="fas fa-chalkboard-teacher"></i>
+                                </div>
+                                <span class="font-semibold text-blue-900 text-sm">Teacher Announcement</span>
+                            </div>
+                            <span class="text-xs text-blue-600">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <p class="text-gray-800 text-sm ml-9">${msg.message}</p>
+                    `;
+                } else if (msg.roll_no === currentUser.roll_no) {
+                    // Own messages - align right with different color
+                    card.className += ' bg-blue-100 rounded-2xl shadow-md p-3 ml-auto';
+                    card.style.maxWidth = '80%';
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between mb-1">
+                            <span class="font-medium text-blue-900 text-sm">You</span>
+                            <span class="text-xs text-blue-600 ml-4">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <p class="text-gray-800 text-sm mb-2">${msg.message}</p>
+                        <div class="flex items-center gap-1 text-xs">
+                            ${thumbsUpCount > 0 ? `<span class="px-2 py-1 bg-white rounded-full">👍 ${thumbsUpCount}</span>` : ''}
+                            ${thumbsDownCount > 0 ? `<span class="px-2 py-1 bg-white rounded-full">👎 ${thumbsDownCount}</span>` : ''}
+                            ${heartCount > 0 ? `<span class="px-2 py-1 bg-white rounded-full">❤️ ${heartCount}</span>` : ''}
+                        </div>
+                    `;
+                } else {
+                    // Other students' messages
+                    card.className += ' bg-white rounded-2xl shadow-md p-3';
+                    card.style.maxWidth = '80%';
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between mb-1">
+                            <div>
+                                <span class="font-medium text-gray-900 text-sm">${msg.name}</span>
+                                <span class="ml-2 text-xs text-gray-500">(${msg.roll_no})</span>
+                            </div>
+                            <span class="text-xs text-gray-400">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <p class="text-gray-700 text-sm mb-2">${msg.message}</p>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-1 text-xs">
+                                ${thumbsUpCount > 0 ? `<span class="px-2 py-1 bg-gray-100 rounded-full">👍 ${thumbsUpCount}</span>` : ''}
+                                ${thumbsDownCount > 0 ? `<span class="px-2 py-1 bg-gray-100 rounded-full">👎 ${thumbsDownCount}</span>` : ''}
+                                ${heartCount > 0 ? `<span class="px-2 py-1 bg-gray-100 rounded-full">❤️ ${heartCount}</span>` : ''}
+                            </div>
+                            <div class="reaction-menu-trigger relative">
+                                <button onclick="toggleReactionMenu('${msg.id}')" class="text-gray-400 hover:text-gray-600 text-xs px-2 py-1">
+                                    <i class="far fa-smile"></i>
+                                </button>
+                                <div id="reaction-menu-${msg.id}" class="reaction-menu flex gap-1">
+                                    <button onclick="toggleReaction('${msg.id}', '👍')" class="hover:bg-gray-100 px-2 py-1 rounded text-sm">👍</button>
+                                    <button onclick="toggleReaction('${msg.id}', '👎')" class="hover:bg-gray-100 px-2 py-1 rounded text-sm">👎</button>
+                                    <button onclick="toggleReaction('${msg.id}', '❤️')" class="hover:bg-gray-100 px-2 py-1 rounded text-sm">❤️</button>
+                                    <button onclick="reportMessage('${msg.id}')" class="hover:bg-red-100 px-2 py-1 rounded text-sm text-red-600">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                container.appendChild(card);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function toggleReactionMenu(messageId) {
+            const menu = document.getElementById(`reaction-menu-${messageId}`);
+            // Close all other menus
+            document.querySelectorAll('.reaction-menu').forEach(m => {
+                if (m.id !== `reaction-menu-${messageId}`) {
+                    m.style.display = 'none';
+                }
+            });
+            menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        // Close menus when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.reaction-menu-trigger') && !e.target.closest('.reaction-menu')) {
+                document.querySelectorAll('.reaction-menu').forEach(m => m.style.display = 'none');
+            }
+        });
+
+        function toggleReaction(messageId, emoji) {
+            if (!ws) return;
+            ws.send(JSON.stringify({ type: 'reaction', message_id: messageId, emoji }));
+        }
+
+        function reportMessage(messageId) {
+            if (!window.confirm('Report this message to the teacher?')) return;
+            ws.send(JSON.stringify({ type: 'report', message_id: messageId }));
+            alert('Message reported');
+        }
+
+        function renderMedia() {
+            const grid = document.getElementById('mediaGrid');
+            
+            if (media.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-12 text-gray-500">No materials shared yet</div>';
+                return;
+            }
+
+            grid.innerHTML = '';
+            media.forEach(file => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-md p-4';
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 text-blue-600 flex-shrink-0 text-2xl">📄</div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-medium text-gray-900 truncate">${file.filename}</h3>
+                            <p class="text-xs text-gray-500">${new Date(file.uploaded_at).toLocaleString()}</p>
+                            <a href="${API_URL}/api/download/${file.id}" download class="mt-2 inline-flex items-center px-3 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+                                ⬇️ Download
+                            </a>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('tasksList');
+            const countSpan = document.getElementById('taskCount');
+            
+            countSpan.textContent = tasks.length > 0 ? `(${tasks.length})` : '';
+
+            if (tasks.length === 0) {
+                container.innerHTML = '<div class="text-center py-12 text-gray-500">No tasks assigned yet</div>';
+                return;
+            }
+
+            const completedTasks = JSON.parse(localStorage.getItem(`tasks_${currentUser.roll_no}`) || '[]');
+
+            container.innerHTML = '';
+            tasks.forEach(task => {
+                const isCompleted = completedTasks.includes(task.id);
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-md p-4';
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <input type="checkbox" ${isCompleted ? 'checked' : ''} 
+                               onchange="toggleTask('${task.id}', this.checked)"
+                               class="mt-1 w-6 h-6 cursor-pointer flex-shrink-0">
+                        <div class="flex-1">
+                            <p class="text-gray-900 ${isCompleted ? 'line-through text-gray-500' : ''}">${task.text}</p>
+                            <p class="text-xs text-gray-500 mt-1">Added: ${new Date(task.created_at).toLocaleString()}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleTask(taskId, checked) {
+            const completedTasks = JSON.parse(localStorage.getItem(`tasks_${currentUser.roll_no}`) || '[]');
+            
+            if (checked && !completedTasks.includes(taskId)) {
+                completedTasks.push(taskId);
+            } else if (!checked) {
+                const index = completedTasks.indexOf(taskId);
+                if (index > -1) completedTasks.splice(index, 1);
+            }
+            
+            localStorage.setItem(`tasks_${currentUser.roll_no}`, JSON.stringify(completedTasks));
+            renderTasks();
+        }
+
+        // Admin Functions
+        async function loadSessionData() {
+            const response = await fetch(`${API_URL}/api/session/data?session_id=${currentUser.session_id}`);
+            sessionData = await response.json();
+            renderStudentsList();
+            renderChatMonitor();
+            renderAdminMedia();
+            renderAdminTasks();
+        }
+
+        function switchAdminSection(section) {
+            const overviewBtn = document.getElementById('overviewNavBtn');
+            const chatBtn = document.getElementById('chatNavBtn');
+            const mediaBtn = document.getElementById('mediaNavBtn');
+            const tasksBtn = document.getElementById('tasksNavBtn');
+            const overviewSection = document.getElementById('overviewSection');
+            const chatSection = document.getElementById('chatSection');
+            const mediaSection = document.getElementById('mediaSection');
+            const tasksSection = document.getElementById('tasksSection');
+
+            const baseClass = 'w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all';
+            const inactiveClass = baseClass + ' text-gray-700 hover:bg-gray-50';
+            const activeClass = baseClass + ' bg-blue-50 text-blue-600';
+
+            overviewBtn.className = inactiveClass;
+            chatBtn.className = inactiveClass;
+            mediaBtn.className = inactiveClass;
+            tasksBtn.className = inactiveClass;
+            overviewSection.classList.add('hidden');
+            chatSection.classList.add('hidden');
+            mediaSection.classList.add('hidden');
+            tasksSection.classList.add('hidden');
+
+            if (section === 'overview') {
+                overviewBtn.className = activeClass;
+                overviewSection.classList.remove('hidden');
+            } else if (section === 'chat') {
+                chatBtn.className = activeClass;
+                chatSection.classList.remove('hidden');
+            } else if (section === 'media') {
+                mediaBtn.className = activeClass;
+                mediaSection.classList.remove('hidden');
+            } else {
+                tasksBtn.className = activeClass;
+                tasksSection.classList.remove('hidden');
+            }
+        }
+
+        function renderStudentsList() {
+            const container = document.getElementById('studentsList');
+            const students = Object.values(sessionData.students || {});
+            
+            // Filter to only show ACTIVE students
+            const activeStudents = students.filter(s => s.active === true);
+
+            if (activeStudents.length === 0) {
+                container.innerHTML = '<div class="text-center py-12 text-gray-500">No students currently connected</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            activeStudents.forEach(student => {
+                const hasReports = student.reported_messages && student.reported_messages > 0;
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-2xl shadow-md p-4 ${hasReports ? 'border-2 border-yellow-400' : ''}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-medium text-gray-900">${student.name}</h3>
+                                ${hasReports ? '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full">⚠️ Has Reports</span>' : ''}
+                            </div>
+                            <p class="text-sm text-gray-500">Roll No: ${student.roll_no} • IP: ${student.ip}</p>
+                            <p class="text-xs text-gray-400">Joined: ${new Date(student.join_time).toLocaleString()}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleStudentMessaging('${student.roll_no}')" 
+                                    class="px-3 py-1 rounded-lg text-sm ${student.can_message ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                                ${student.can_message ? 'Disable Chat' : 'Enable Chat'}
+                            </button>
+                            <button onclick="kickStudent('${student.roll_no}')" 
+                                    class="px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                                Kick
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function toggleStudentMessaging(rollNo) {
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('roll_no', rollNo);
+
+            await fetch(`${API_URL}/api/admin/student/toggle-message`, {
+                method: 'POST',
+                body: formData
+            });
+
+            await loadSessionData();
+        }
+
+        async function kickStudent(rollNo) {
+            if (!window.confirm('Kick this student?')) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('roll_no', rollNo);
+
+            await fetch(`${API_URL}/api/admin/student/kick`, {
+                method: 'POST',
+                body: formData
+            });
+
+            await loadSessionData();
+        }
+
+        function sendTeacherMessage() {
+            const input = document.getElementById('teacherMessageInput');
+            const message = input.value.trim();
+            
+            if (!message || !ws) return;
+
+            ws.send(JSON.stringify({ type: 'teacher_message', message }));
+            input.value = '';
+        }
+
+        function renderChatMonitor() {
+            const container = document.getElementById('chatMonitor');
+            container.innerHTML = '';
+
+            messages.forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `mb-3 p-3 rounded-lg ${msg.reports && msg.reports.length > 0 ? 'bg-yellow-50 border border-yellow-200' : 'bg-gray-50'}`;
+                div.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <span class="font-medium">${msg.name}</span>
+                            <span class="ml-2 text-sm text-gray-500">(${msg.roll_no})</span>
+                        </div>
+                        <span class="text-xs text-gray-400">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                    <p class="text-gray-700 mt-1">${msg.message}</p>
+                    ${msg.reports && msg.reports.length > 0 ? 
+                        `<div class="mt-2 text-sm text-yellow-700">⚠️ Reported by: ${msg.reports.join(', ')}</div>` : ''}
+                `;
+                container.appendChild(div);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('file', file);
+
+            try {
+                await fetch(`${API_URL}/api/admin/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                alert('File uploaded successfully');
+                await loadSessionData();
+            } catch (error) {
+                alert('Upload failed: ' + error.message);
+            }
+        }
+
+        function renderAdminMedia() {
+            const grid = document.getElementById('adminMediaGrid');
+            const files = sessionData.shared_media || [];
+
+            if (files.length === 0) {
+                grid.innerHTML = '<div class="col-span-3 text-center py-12 text-gray-500">No files uploaded yet</div>';
+                return;
+            }
+
+            grid.innerHTML = '';
+            files.forEach(file => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-md p-4';
+                card.innerHTML = `
+                    <div class="text-4xl text-blue-600 mb-2">📄</div>
+                    <h3 class="font-medium text-gray-900 truncate">${file.filename}</h3>
+                    <p class="text-xs text-gray-500 mb-2">${new Date(file.uploaded_at).toLocaleString()}</p>
+                    <button onclick="deleteFile('${file.id}')" class="w-full px-3 py-1 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600">
+                        Delete
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function deleteFile(fileId) {
+            if (!window.confirm('Delete this file?')) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('file_id', fileId);
+
+            await fetch(`${API_URL}/api/admin/file/delete`, {
+                method: 'POST',
+                body: formData
+            });
+        }
+
+        async function addTask() {
+            const input = document.getElementById('newTaskInput');
+            const task = input.value.trim();
+            
+            if (!task) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('task', task);
+
+            await fetch(`${API_URL}/api/admin/task/add`, {
+                method: 'POST',
+                body: formData
+            });
+
+            input.value = '';
+            await loadSessionData();
+        }
+
+        function renderAdminTasks() {
+            const container = document.getElementById('adminTasksList');
+            const taskList = sessionData.tasks || [];
+
+            if (taskList.length === 0) {
+                container.innerHTML = '<div class="text-center py-12 text-gray-500">No tasks created yet</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            taskList.forEach(task => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-md p-4';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                            <p class="text-gray-900">${task.text}</p>
+                            <p class="text-xs text-gray-500 mt-1">Added: ${new Date(task.created_at).toLocaleString()}</p>
+                        </div>
+                        <button onclick="deleteTask('${task.id}')" class="ml-4 px-3 py-1 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600">
+                            Delete
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function deleteTask(taskId) {
+            if (!window.confirm('Delete this task?')) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+            formData.append('task_id', taskId);
+
+            await fetch(`${API_URL}/api/admin/task/delete`, {
+                method: 'POST',
+                body: formData
+            });
+
+            // Refresh
+            const res = await fetch(`${API_URL}/api/session/data?session_id=${currentUser.session_id}`);
+            const data = await res.json();
+            sessionData = data;
+            renderAdminTasks();
+        }
+
+        async function startScreenShare() {
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { 
+                        frameRate: { ideal: 30, max: 30 }, 
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+
+                // Notify backend that screen sharing started
+                const formData = new FormData();
+                formData.append('session_id', currentUser.session_id);
+
+                await fetch(`${API_URL}/api/admin/screen/start`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                alert('Screen sharing started! Students can now view your screen.');
+                
+                // Set up WebRTC broadcasting
+                await setupWebRTCBroadcast(stream);
+                
+                // Stop sharing when user stops from browser
+                stream.getVideoTracks()[0].onended = async () => {
+                    const formData = new FormData();
+                    formData.append('session_id', currentUser.session_id);
+                    await fetch(`${API_URL}/api/admin/screen/stop`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (window.teacherWebRTCConnection) {
+                        window.teacherWebRTCConnection.close();
+                        window.teacherWebRTCConnection = null;
+                    }
+                };
+            } catch (error) {
+                console.error('Screen share error:', error);
+                alert('Screen sharing cancelled or failed. Please try again.');
+            }
+        }
+
+        async function setupWebRTCBroadcast(stream) {
+            // Connect to WebRTC signaling server
+            const webrtcWs = new WebSocket(`${WS_URL}/ws/webrtc/teacher`);
+            
+            webrtcWs.onopen = async () => {
+                console.log('WebRTC signaling connected');
+                
+                // Create peer connection for broadcasting
+                const peerConnection = new RTCPeerConnection({
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' }
+                    ]
+                });
+
+                // Add stream tracks
+                stream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, stream);
+                });
+
+                // Handle ICE candidates
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        webrtcWs.send(JSON.stringify({
+                            type: 'ice_candidate',
+                            candidate: event.candidate
+                        }));
+                    }
+                };
+
+                // Create and send offer
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                
+                webrtcWs.send(JSON.stringify({
+                    type: 'offer',
+                    offer: offer
+                }));
+
+                // Handle answers from students
+                webrtcWs.onmessage = async (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'answer') {
+                        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+                    } else if (data.type === 'ice_candidate') {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+                    }
+                };
+
+                window.teacherWebRTCConnection = peerConnection;
+            };
+        }
+
+        async function endSession() {
+            if (!window.confirm('End session and export attendance? This will disconnect all students and clear all session data.')) return;
+
+            const formData = new FormData();
+            formData.append('session_id', currentUser.session_id);
+
+            try {
+                const response = await fetch(`${API_URL}/api/admin/session/end`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    let message = 'Session ended successfully!\n\n';
+                    
+                    if (data.excel_file) {
+                        message += `Attendance recorded: ${data.message}\n`;
+                        message += `Excel file: ${data.excel_file}\n\n`;
+                        message += 'The file will download automatically.\n\n';
+                    } else {
+                        message += 'No students attended this session.\n\n';
+                    }
+                    
+                    message += 'You will be logged out now.';
+                    
+                    alert(message);
+                    
+                    // Download file if exists
+                    if (data.excel_file) {
+                        const downloadUrl = `${API_URL}/api/admin/session/download/${data.excel_file}?session_id=${currentUser.session_id}`;
+                        
+                        // Use fetch to download
+                        try {
+                            const fileResponse = await fetch(downloadUrl);
+                            const blob = await fileResponse.blob();
+                            
+                            // Create download link
+                            const url = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.style.display = 'none';
+                            a.href = url;
+                            a.download = data.excel_file;
+                            document.body.appendChild(a);
+                            a.click();
+                            
+                            // Cleanup
+                            window.URL.revokeObjectURL(url);
+                            document.body.removeChild(a);
+                        } catch (downloadError) {
+                            console.error('Download error:', downloadError);
+                            alert('Could not download file automatically. Please check the sessions/ folder.');
+                        }
+                    }
+                    
+                    // Close WebSocket
+                    if (ws) {
+                        ws.close();
+                    }
+                    
+                    // Reload page to login
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                }
+            } catch (error) {
+                console.error('End session error:', error);
+                alert('Error ending session: ' + error.message);
+            }
+        }
+
+        function handleEnter(event, callback) {
+            if (event.key === 'Enter') callback();
+        }
+
+        // Screen Viewing Functions
+        let peerConnection = null;
+        let screenWsConnection = null;
+
+        function openScreenView(event) {
+            event.preventDefault();
+            document.getElementById('screenViewModal').classList.remove('hidden');
+            document.getElementById('screenWaiting').style.display = 'block';
+            document.getElementById('screenVideo').style.display = 'none';
+            updateScreenStatus('Connecting...', 'Establishing connection to server');
+            
+            // Initialize WebRTC connection for receiving screen share
+            initializeScreenReceiver();
+        }
+
+        function updateScreenStatus(title, detail) {
+            document.getElementById('screenStatusText').textContent = title;
+            document.getElementById('screenStatusDetail').textContent = detail;
+        }
+
+        function closeScreenView() {
+            document.getElementById('screenViewModal').classList.add('hidden');
+            
+            // Close peer connection
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            
+            // Close WebSocket
+            if (screenWsConnection) {
+                screenWsConnection.close();
+                screenWsConnection = null;
+            }
+            
+            // Stop video
+            const video = document.getElementById('screenVideo');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+        }
+
+        async function initializeScreenReceiver() {
+            try {
+                console.log('Initializing screen receiver...');
+                updateScreenStatus('Initializing...', 'Setting up connection');
+                
+                // Create peer connection
+                peerConnection = new RTCPeerConnection({
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' }
+                    ]
+                });
+
+                // Handle incoming stream
+                peerConnection.ontrack = (event) => {
+                    console.log('Received video track!');
+                    updateScreenStatus('Connected!', 'Loading video...');
+                    const video = document.getElementById('screenVideo');
+                    video.srcObject = event.streams[0];
+                    document.getElementById('screenWaiting').style.display = 'none';
+                    video.style.display = 'block';
+                    video.play().catch(e => console.error('Play error:', e));
+                };
+
+                // Handle connection state
+                peerConnection.onconnectionstatechange = () => {
+                    console.log('Connection state:', peerConnection.connectionState);
+                    if (peerConnection.connectionState === 'connecting') {
+                        updateScreenStatus('Connecting...', 'Establishing peer connection');
+                    } else if (peerConnection.connectionState === 'connected') {
+                        updateScreenStatus('Connected!', 'Receiving video stream');
+                    } else if (peerConnection.connectionState === 'failed') {
+                        updateScreenStatus('Connection Failed', 'Please try again');
+                        setTimeout(() => {
+                            alert('Connection failed. Please try again.');
+                            closeScreenView();
+                        }, 2000);
+                    }
+                };
+
+                // Connect to WebRTC signaling server
+                updateScreenStatus('Connecting...', 'Connecting to signaling server');
+                screenWsConnection = new WebSocket(`${WS_URL}/ws/webrtc/student/${currentUser.roll_no}`);
+                
+                screenWsConnection.onopen = () => {
+                    console.log('WebRTC signaling connected');
+                    updateScreenStatus('Connected to server', 'Waiting for teacher stream');
+                };
+
+                screenWsConnection.onerror = (error) => {
+                    console.error('WebRTC WebSocket error:', error);
+                    updateScreenStatus('Connection Error', 'Failed to connect to server');
+                    setTimeout(() => {
+                        alert('Failed to connect to screen share server. Make sure the teacher has started screen sharing.');
+                        closeScreenView();
+                    }, 2000);
+                };
+
+                screenWsConnection.onmessage = async (event) => {
+                    const data = JSON.parse(event.data);
+                    console.log('Received WebRTC message:', data.type);
+                    
+                    if (data.type === 'webrtc_offer') {
+                        try {
+                            updateScreenStatus('Receiving stream info...', 'Processing teacher stream');
+                            // Receive offer from teacher
+                            await peerConnection.setRemoteDescription(new RTCSessionDescription(data.offer));
+                            console.log('Set remote description');
+                            
+                            // Create answer
+                            const answer = await peerConnection.createAnswer();
+                            await peerConnection.setLocalDescription(answer);
+                            console.log('Created answer');
+                            
+                            // Send answer back
+                            screenWsConnection.send(JSON.stringify({
+                                type: 'answer',
+                                answer: answer
+                            }));
+                            console.log('Sent answer');
+                            updateScreenStatus('Negotiating connection...', 'Exchanging network info');
+                        } catch (error) {
+                            console.error('Error handling offer:', error);
+                            updateScreenStatus('Error', error.message);
+                            setTimeout(() => {
+                                alert('Failed to process screen share. Error: ' + error.message);
+                                closeScreenView();
+                            }, 2000);
+                        }
+                    } else if (data.type === 'ice_candidate') {
+                        try {
+                            // Add ICE candidate
+                            await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+                            console.log('Added ICE candidate');
+                        } catch (error) {
+                            console.error('Error adding ICE candidate:', error);
+                        }
+                    }
+                };
+
+                // Handle ICE candidates
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate && screenWsConnection && screenWsConnection.readyState === WebSocket.OPEN) {
+                        screenWsConnection.send(JSON.stringify({
+                            type: 'ice_candidate',
+                            candidate: event.candidate
+                        }));
+                        console.log('Sent ICE candidate');
+                    }
+                };
+
+                console.log('Screen receiver initialized successfully');
+            } catch (error) {
+                console.error('Screen viewing error:', error);
+                updateScreenStatus('Initialization Failed', error.message);
+                setTimeout(() => {
+                    alert('Failed to initialize screen viewer. Error: ' + error.message);
+                    closeScreenView();
+                }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local configuration and runtime data
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+dump.rdb
+uploads/
+sessions/
+*.log
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/build/
+frontend/coverage/
+frontend/e.key
+
+# Empty editor/shell artifacts in the original working directory
+/frontend/{ 
+/frontend/}
+/frontend/setIsAdmin(false)}
+/frontend/setIsAdmin(true)}
+/frontend/setName(e.target.value)}
+/frontend/setPassword(e.target.value)}
+/frontend/setRollNo(e.target.value)}
