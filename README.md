@@ -56,3 +56,19 @@ The `main.py` process starts the bundled Redis server, the classroom page server
 Attendance records are stored in the local `classlinker.db` SQLite database. Uploaded files and session snapshots are kept in the local `uploads/` and `sessions/` directories. These runtime files are excluded from Git.
 
 This project is intended for a trusted university network. Configure the IP allowlist and a strong admin password before use; do not expose the services directly to the public internet.
+
+## Screenshots
+
+The sample student details and local address shown below have been replaced for privacy.
+
+### Student entry
+
+![ClassLinker student entry screen](docs/screenshots/student-entry.png)
+
+### Student classroom
+
+![ClassLinker student chat screen](docs/screenshots/student-classroom.png)
+
+### Teacher dashboard
+
+![ClassLinker teacher dashboard](docs/screenshots/teacher-dashboard.png)
